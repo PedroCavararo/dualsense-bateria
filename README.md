@@ -1,5 +1,7 @@
 # DualSense Bateria
 
+<img src="docs/icones.png" width="304" alt="Ícones do programa com 5%, 15%, 35%, 75%, 100% e carregando, nos temas escuro e claro">
+
 Mostra a carga do controle DualSense (PS5) na bandeja do Windows, ao lado do relógio.
 
 É um programa em C# (Windows Forms), em um único arquivo e sem bibliotecas externas. Ele lê os dados direto do controle pela API HID do Windows.
@@ -30,10 +32,14 @@ No Windows 11, o ícone pode começar escondido na setinha `^`. Arraste-o para o
 ## Uso
 
 | Ícone | Significado |
-| --- | --- |
-| Número | Porcentagem da bateria |
-| `–` | Nenhum controle conectado |
-| `?` | Controle encontrado, mas sem leitura da bateria |
+| :---: | --- |
+| <img src="docs/icones/75.png" width="40" alt="75%"> | Carga acima de 35% |
+| <img src="docs/icones/35.png" width="40" alt="35%"> | Carga até 35% |
+| <img src="docs/icones/15.png" width="40" alt="15%"> | Bateria fraca (até 15%) |
+| <img src="docs/icones/carregando.png" width="40" alt="75% com barra azul"> | Carregando |
+| <img src="docs/icones/carga-completa.png" width="40" alt="100% com barra azul"> | Carga completa, no cabo |
+| <img src="docs/icones/desconectado.png" width="40" alt="traço"> | Nenhum controle conectado |
+| <img src="docs/icones/sem-leitura.png" width="40" alt="interrogação"> | Controle encontrado, mas sem leitura da bateria |
 
 Clique com o botão direito no ícone para abrir o menu:
 
