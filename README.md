@@ -1,0 +1,76 @@
+# DualSense Bateria
+
+Mostra a carga do controle DualSense (PS5) na bandeja do Windows, ao lado do relógio.
+
+É um programa em C# (Windows Forms), em um único arquivo e sem bibliotecas externas. Ele lê os dados direto do controle pela API HID do Windows.
+
+## Recursos
+
+- Porcentagem no ícone, com barra colorida: verde, amarela (até 35%), vermelha (até 15%) ou azul (carregando ou carga completa)
+- Conexão por USB e Bluetooth
+- Suporte a DualSense e DualSense Edge
+- Leitura a cada 30 segundos e quando um dispositivo é conectado ou removido
+- Notificação de bateria fraca em 15% e em 5%
+- Opção de iniciar com o Windows
+- Ícone adaptado ao tema claro ou escuro da barra de tarefas
+
+Com mais de um controle conectado, o ícone mostra o de menor carga, e o menu lista todos.
+
+## Instalação
+
+Requisito: Windows com .NET Framework 4.x (já incluído no Windows 10 e 11).
+
+1. Baixe `DualSenseBateria.cs` e `compilar.bat` para a mesma pasta.
+2. Execute `compilar.bat`.
+
+O script usa o compilador do próprio .NET Framework, instala o programa em `%LOCALAPPDATA%\DualSenseBateria` e o abre em seguida.
+
+No Windows 11, o ícone pode começar escondido na setinha `^`. Arraste-o para o lado do relógio.
+
+## Uso
+
+| Ícone | Significado |
+| --- | --- |
+| Número | Porcentagem da bateria |
+| `–` | Nenhum controle conectado |
+| `?` | Controle encontrado, mas sem leitura da bateria |
+
+Clique com o botão direito no ícone para abrir o menu:
+
+- **Atualizar agora:** faz uma nova leitura (o duplo clique no ícone faz o mesmo)
+- **Iniciar com o Windows:** liga ou desliga a abertura automática
+- **Copiar diagnóstico:** copia os detalhes da leitura para investigar problemas
+- **Sair:** fecha o programa
+
+## Como funciona
+
+1. A SetupAPI lista os dispositivos HID conectados. O programa procura o fabricante `054C` (Sony) e os modelos `0CE6` (DualSense) e `0DF2` (DualSense Edge).
+2. O controle envia pacotes continuamente. O byte da bateria fica em uma posição diferente em cada conexão:
+
+   | Conexão | Pacote | Tamanho | Byte da bateria |
+   | --- | --- | --- | --- |
+   | USB | `0x01` | 64 bytes | 53 |
+   | Bluetooth | `0x31` | 78 bytes | 54 |
+
+3. Nesse byte, os 4 bits baixos são o nível (0 a 10) e os 4 bits altos são o estado (descarregando, carregando, carga completa ou erro).
+4. No Bluetooth, o controle começa em um modo simples, que não informa a bateria. Ler o relatório de calibração (`0x05`) ativa o modo completo. Cada pacote é validado por CRC-32.
+5. A leitura roda em segundo plano, com tempo limite, para não travar a interface.
+
+## Limitações
+
+- O controle informa a carga em faixas de 10%. O programa mostra o meio da faixa: 75% significa entre 70% e 79%.
+- No Bluetooth, o modo completo pode confundir alguns jogos antigos. Se isso acontecer, feche o programa e reconecte o controle.
+- O HidHide, usado com o DS4Windows, pode esconder o controle. Nesse caso, adicione `DualSenseBateria.exe` às exceções dele.
+
+## Desinstalação
+
+1. Desmarque **Iniciar com o Windows** no menu e clique em **Sair**.
+2. Apague a pasta `%LOCALAPPDATA%\DualSenseBateria`.
+
+## Referência
+
+O formato dos pacotes foi conferido no driver [hid-playstation](https://github.com/torvalds/linux/blob/master/drivers/hid/hid-playstation.c) do Linux.
+
+---
+
+Projeto independente, sem vínculo com a Sony. DualSense e PS5 são marcas da Sony Interactive Entertainment.
