@@ -9,6 +9,8 @@ Mostra a carga do controle DualSense (PS5) na bandeja do Windows, ao lado do rel
 ## Recursos
 
 - Porcentagem no ícone, com barra colorida: verde, amarela (até 35%), vermelha (até 15%) ou azul (carregando ou carga completa)
+- Raio ao lado do número enquanto o controle está carregando
+- Botão para desligar o controle pelo menu (no Bluetooth)
 - Conexão por USB e Bluetooth
 - Suporte a DualSense e DualSense Edge
 - Leitura a cada 30 segundos e quando um dispositivo é conectado ou removido
@@ -36,13 +38,14 @@ No Windows 11, o ícone pode começar escondido na setinha `^`. Arraste-o para o
 | <img src="docs/icones/75.png" width="40" alt="75%"> | Carga acima de 35% |
 | <img src="docs/icones/35.png" width="40" alt="35%"> | Carga até 35% |
 | <img src="docs/icones/15.png" width="40" alt="15%"> | Bateria fraca (até 15%) |
-| <img src="docs/icones/carregando.png" width="40" alt="75% com barra azul"> | Carregando |
+| <img src="docs/icones/carregando.png" width="40" alt="75% com raio e barra azul"> | Carregando |
 | <img src="docs/icones/carga-completa.png" width="40" alt="100% com barra azul"> | Carga completa, no cabo |
 | <img src="docs/icones/desconectado.png" width="40" alt="traço"> | Nenhum controle conectado |
 | <img src="docs/icones/sem-leitura.png" width="40" alt="interrogação"> | Controle encontrado, mas sem leitura da bateria |
 
 Clique com o botão direito no ícone para abrir o menu:
 
+- **Desligar DualSense:** desliga o controle conectado por Bluetooth (para religar, aperte o botão PS)
 - **Atualizar agora:** faz uma nova leitura (o duplo clique no ícone faz o mesmo)
 - **Iniciar com o Windows:** liga ou desliga a abertura automática
 - **Copiar diagnóstico:** copia os detalhes da leitura para investigar problemas
@@ -60,11 +63,13 @@ Clique com o botão direito no ícone para abrir o menu:
 
 3. Nesse byte, os 4 bits baixos são o nível (0 a 10) e os 4 bits altos são o estado (descarregando, carregando, carga completa ou erro).
 4. No Bluetooth, o controle começa em um modo simples, que não informa a bateria. Ler o relatório de calibração (`0x05`) ativa o modo completo. Cada pacote é validado por CRC-32.
-5. A leitura roda em segundo plano, com tempo limite, para não travar a interface.
+5. Para desligar, o programa pede ao Windows que encerre a conexão Bluetooth (`IOCTL_BTH_DISCONNECT_DEVICE`). Sem conexão, o controle se apaga.
+6. A leitura roda em segundo plano, com tempo limite, para não travar a interface.
 
 ## Limitações
 
 - O controle informa a carga em faixas de 10%. O programa mostra o meio da faixa: 75% significa entre 70% e 79%.
+- O botão de desligar só funciona no Bluetooth. Pelo cabo USB, não há comando equivalente.
 - No Bluetooth, o modo completo pode confundir alguns jogos antigos. Se isso acontecer, feche o programa e reconecte o controle.
 - O HidHide, usado com o DS4Windows, pode esconder o controle. Nesse caso, adicione `DualSenseBateria.exe` às exceções dele.
 

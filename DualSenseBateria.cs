@@ -22,6 +22,7 @@ namespace DualSenseBateria
     {
         public string Modelo;
         public string Conexao;
+        public string Caminho;   // endereço do dispositivo no Windows, usado para desligar
         public bool Ok;          // false = controle encontrado, mas sem dados
         public int Porcento;
         public Estado Estado;
@@ -96,6 +97,78 @@ namespace DualSenseBateria
         }
     }
 
+    // Desliga o controle encerrando a conexão Bluetooth: sem ela, o DualSense se apaga sozinho.
+    // Pelo cabo USB não há comando equivalente.
+    static class Desligamento
+    {
+        // Devolve null se deu certo ou a explicação do erro.
+        public static string Desligar(string caminho)
+        {
+            ulong endereco = LerEndereco(caminho);
+            if (endereco == 0) return "Não foi possível descobrir o endereço Bluetooth do controle.";
+
+            // Tenta em cada adaptador Bluetooth do PC até achar o que está ligado ao controle.
+            int tamanho = 4; // BLUETOOTH_FIND_RADIO_PARAMS só tem o próprio tamanho
+            IntPtr radio;
+            IntPtr busca = Nativo.BluetoothFindFirstRadio(ref tamanho, out radio);
+            if (busca == IntPtr.Zero) return "Nenhum adaptador Bluetooth encontrado.";
+            int erro = 0;
+            try
+            {
+                do
+                {
+                    int lidos;
+                    bool ok = Nativo.DeviceIoControl(radio, 0x41000C /* IOCTL_BTH_DISCONNECT_DEVICE */,
+                        ref endereco, 8, IntPtr.Zero, 0, out lidos, IntPtr.Zero);
+                    if (!ok) erro = Marshal.GetLastWin32Error();
+                    Nativo.CloseHandle(radio);
+                    if (ok) return null;
+                }
+                while (Nativo.BluetoothFindNextRadio(busca, out radio));
+            }
+            finally { Nativo.BluetoothFindRadioClose(busca); }
+            return "O Windows recusou a desconexão (erro " + erro + ").";
+        }
+
+        static ulong LerEndereco(string caminho)
+        {
+            // No Bluetooth, o número de série do dispositivo é o próprio endereço do controle.
+            using (SafeFileHandle h = Nativo.CreateFile(caminho, 0, 3, IntPtr.Zero, 3, 0, IntPtr.Zero))
+            {
+                var texto = new StringBuilder(126);
+                if (!h.IsInvalid && Nativo.HidD_GetSerialNumberString(h, texto, texto.Capacity * 2))
+                {
+                    ulong e = DeSerie(texto.ToString());
+                    if (e != 0) return e;
+                }
+            }
+            // Plano B: pedir o endereço ao controle, pelo relatório de pareamento (0x09).
+            using (SafeFileHandle h = Nativo.CreateFile(caminho, 0x80000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero))
+            {
+                var b = new byte[64];
+                b[0] = 0x09;
+                return !h.IsInvalid && Nativo.HidD_GetFeature(h, b, b.Length) ? DoRelatorio(b) : 0;
+            }
+        }
+
+        // "a0ab51123456" ou "a0:ab:51:12:34:56" vira 0xA0AB51123456. Devolve 0 se for inválido.
+        public static ulong DeSerie(string serie)
+        {
+            string s = serie.Trim().Replace(":", "").Replace("-", "");
+            ulong e;
+            return s.Length == 12 && ulong.TryParse(s, System.Globalization.NumberStyles.HexNumber,
+                System.Globalization.CultureInfo.InvariantCulture, out e) ? e : 0;
+        }
+
+        // Bytes 1 a 6 do relatório: o endereço, do byte menos significativo para o mais significativo.
+        public static ulong DoRelatorio(byte[] b)
+        {
+            ulong e = 0;
+            for (int i = 6; i >= 1; i--) e = (e << 8) | b[i];
+            return e;
+        }
+    }
+
     // Acesso ao controle pela API HID do Windows.
     static class Controle
     {
@@ -119,6 +192,7 @@ namespace DualSenseBateria
             // 054C é o código da Sony (VID). O PID identifica o modelo: 0CE6 ou 0DF2 (Edge).
             if (!c.Contains("054c")) return null;
             var r = new Leitura();
+            r.Caminho = caminho;
             if (c.Contains("pid_0ce6") || c.Contains("pid&0ce6")) r.Modelo = "DualSense";
             else if (c.Contains("pid_0df2") || c.Contains("pid&0df2")) r.Modelo = "DualSense Edge";
             else return null;
@@ -282,7 +356,8 @@ namespace DualSenseBateria
     // Desenha o ícone da bandeja.
     static class Desenho
     {
-        // Número em cima, barra colorida embaixo. leitura == null: sem controle.
+        // Número em cima (com um raio ao lado, se estiver carregando), barra colorida embaixo.
+        // r == null: sem controle.
         public static Bitmap Criar(Leitura r, int t, bool temaClaro)
         {
             var bmp = new Bitmap(t, t);
@@ -297,7 +372,16 @@ namespace DualSenseBateria
                 int barra = Math.Max(3, t * 3 / 16);
                 // "–" = sem controle, "?" = controle sem leitura, número = porcentagem.
                 string s = r == null ? "–" : valido ? r.Porcento.ToString() : "?";
-                Escrever(g, s, new RectangleF(0, 0, t, t - barra - Math.Max(1, t / 16)), r == null ? cinza : texto);
+                float altura = t - barra - Math.Max(1, t / 16);
+                float raio = 0; // largura reservada para o raio
+                if (valido && r.Estado == Estado.Carregando)
+                {
+                    raio = t * 6 / 16f;
+                    // Amarelo no tema escuro; laranja no claro, onde o amarelo sumiria.
+                    Color cor = temaClaro ? Color.FromArgb(215, 130, 0) : Color.FromArgb(255, 210, 50);
+                    Raio(g, new RectangleF(t - raio, 0, raio, altura), cor);
+                }
+                Escrever(g, s, new RectangleF(0, 0, t - raio, altura), r == null ? cinza : texto);
 
                 using (var fundo = new SolidBrush(Color.FromArgb(110, cinza)))
                     g.FillRectangle(fundo, 0, t - barra, t, barra);
@@ -319,6 +403,17 @@ namespace DualSenseBateria
             if (r.Porcento <= 15) return Color.FromArgb(240, 70, 70);
             if (r.Porcento <= 35) return Color.FromArgb(245, 180, 40);
             return Color.FromArgb(70, 200, 100);
+        }
+
+        // Desenha o raio de "carregando" preenchendo a área.
+        static void Raio(Graphics g, RectangleF area, Color cor)
+        {
+            // Pontos do contorno, em fração da largura e da altura.
+            float[] v = { .70f, 0, 0, .58f, .42f, .58f, .28f, 1, 1, .40f, .58f, .40f };
+            var p = new PointF[v.Length / 2];
+            for (int i = 0; i < p.Length; i++)
+                p[i] = new PointF(area.X + v[2 * i] * area.Width, area.Y + v[2 * i + 1] * area.Height);
+            using (var pincel = new SolidBrush(cor)) g.FillPolygon(pincel, p);
         }
 
         // Escreve o texto esticado para ocupar toda a área, porque o ícone é muito pequeno.
@@ -473,12 +568,49 @@ namespace DualSenseBateria
             if (leituras.Count == 0) menu.Items.Add("DualSense desconectado").Enabled = false;
             foreach (Leitura r in leituras) menu.Items.Add(r.Descricao()).Enabled = false;
             menu.Items.Add(new ToolStripSeparator());
+            foreach (Leitura r in leituras) menu.Items.Add(ItemDesligar(r));
             menu.Items.Add("Atualizar agora", null, delegate { Atualizar(); });
             iniciar.Checked = IniciaComWindows();
             menu.Items.Add(iniciar);
             menu.Items.Add("Copiar diagnóstico", null, delegate { Diagnostico(); });
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Sair", null, delegate { icone.Visible = false; Application.Exit(); });
+        }
+
+        // Item "Desligar" de um controle. Com mais de um conectado, a carga ajuda a saber qual é.
+        ToolStripMenuItem ItemDesligar(Leitura r)
+        {
+            string nome = "Desligar " + r.Modelo;
+            if (leituras.Count > 1 && r.Ok) nome += " (" + r.Porcento + "%)";
+            bool bluetooth = r.Conexao == "Bluetooth";
+            if (!bluetooth) nome += " (só no Bluetooth)";
+            var item = new ToolStripMenuItem(nome);
+            item.Enabled = bluetooth;
+            item.Click += delegate { Desligar(r); };
+            return item;
+        }
+
+        // Desliga em segundo plano, porque o Windows pode demorar a responder.
+        void Desligar(Leitura r)
+        {
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                string erro;
+                try { erro = Desligamento.Desligar(r.Caminho); }
+                catch (Exception e) { erro = e.Message; }
+                try
+                {
+                    BeginInvoke((MethodInvoker)delegate
+                    {
+                        if (erro != null)
+                            icone.ShowBalloonTip(5000, "Não deu para desligar o " + r.Modelo, erro, ToolTipIcon.Error);
+                        // Relê daqui a pouco, quando o Windows já tiver percebido a desconexão.
+                        mudanca.Stop();
+                        mudanca.Start();
+                    });
+                }
+                catch (InvalidOperationException) { } // programa fechando
+            });
         }
 
         // Faz uma leitura detalhada, copia o resultado e o mostra na tela.
@@ -553,6 +685,8 @@ namespace DualSenseBateria
         [DllImport("hid.dll")] public static extern void HidD_GetHidGuid(out Guid g);
         [DllImport("hid.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.U1)]
         public static extern bool HidD_GetFeature(SafeFileHandle h, byte[] b, int n);
+        [DllImport("hid.dll", CharSet = CharSet.Unicode, SetLastError = true)] [return: MarshalAs(UnmanagedType.U1)]
+        public static extern bool HidD_GetSerialNumberString(SafeFileHandle h, StringBuilder texto, int bytes);
         [DllImport("hid.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.U1)]
         public static extern bool HidD_GetPreparsedData(SafeFileHandle h, out IntPtr dados);
         [DllImport("hid.dll")] [return: MarshalAs(UnmanagedType.U1)]
@@ -568,7 +702,18 @@ namespace DualSenseBateria
         public static extern bool SetupDiGetDeviceInterfaceDetail(IntPtr c, ref InterfaceData item, IntPtr p, int n, out int precisa, IntPtr d);
         [DllImport("setupapi.dll")] public static extern bool SetupDiDestroyDeviceInfoList(IntPtr c);
 
-        // kernel32.dll e user32.dll: abrir o dispositivo, liberar ícones e ajustar o DPI.
+        // bthprops.cpl: lista os adaptadores Bluetooth do PC.
+        [DllImport("bthprops.cpl", SetLastError = true)]
+        public static extern IntPtr BluetoothFindFirstRadio(ref int parametros, out IntPtr radio);
+        [DllImport("bthprops.cpl", SetLastError = true)]
+        public static extern bool BluetoothFindNextRadio(IntPtr busca, out IntPtr radio);
+        [DllImport("bthprops.cpl")] public static extern bool BluetoothFindRadioClose(IntPtr busca);
+
+        // kernel32.dll e user32.dll: abrir o dispositivo, enviar comandos, liberar ícones e ajustar o DPI.
+        [DllImport("kernel32.dll", SetLastError = true)]
+        public static extern bool DeviceIoControl(IntPtr h, uint codigo, ref ulong entrada, int tamEntrada,
+            IntPtr saida, int tamSaida, out int lidos, IntPtr overlapped);
+        [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr h);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         public static extern SafeFileHandle CreateFile(string nome, uint acesso, uint partilha, IntPtr s, uint modo, uint flags, IntPtr m);
         [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr h);
