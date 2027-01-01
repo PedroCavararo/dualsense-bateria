@@ -356,7 +356,7 @@ namespace DualSenseBateria
     // Desenha o ícone da bandeja.
     static class Desenho
     {
-        // Número em cima (com um raio ao lado, se estiver carregando), barra colorida embaixo.
+        // Número em cima (com um raio ao lado, se estiver no carregador), barra colorida embaixo.
         // r == null: sem controle.
         public static Bitmap Criar(Leitura r, int t, bool temaClaro)
         {
@@ -374,7 +374,8 @@ namespace DualSenseBateria
                 string s = r == null ? "–" : valido ? r.Porcento.ToString() : "?";
                 float altura = t - barra - Math.Max(1, t / 16);
                 float raio = 0; // largura reservada para o raio
-                if (valido && r.Estado == Estado.Carregando)
+                // Carregando ou já cheia: nos dois casos o controle está ligado ao carregador.
+                if (valido && r.Estado != Estado.Descarregando)
                 {
                     raio = t * 6 / 16f;
                     // Amarelo no tema escuro; laranja no claro, onde o amarelo sumiria.
@@ -405,7 +406,7 @@ namespace DualSenseBateria
             return Color.FromArgb(70, 200, 100);
         }
 
-        // Desenha o raio de "carregando" preenchendo a área.
+        // Desenha o raio preenchendo a área.
         static void Raio(Graphics g, RectangleF area, Color cor)
         {
             // Pontos do contorno, em fração da largura e da altura.

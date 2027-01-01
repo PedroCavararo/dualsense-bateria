@@ -9,7 +9,7 @@ Mostra a carga do controle DualSense (PS5) na bandeja do Windows, ao lado do rel
 ## Recursos
 
 - Porcentagem no ícone, com barra colorida: verde, amarela (até 35%), vermelha (até 15%) ou azul (carregando ou carga completa)
-- Raio ao lado do número enquanto o controle está carregando
+- Raio ao lado do número enquanto o controle está no carregador, inclusive com a carga completa
 - Botão para desligar o controle pelo menu (no Bluetooth)
 - Conexão por USB e Bluetooth
 - Suporte a DualSense e DualSense Edge
@@ -39,7 +39,7 @@ No Windows 11, o ícone pode começar escondido na setinha `^`. Arraste-o para o
 | <img src="docs/icones/35.png" width="40" alt="35%"> | Carga até 35% |
 | <img src="docs/icones/15.png" width="40" alt="15%"> | Bateria fraca (até 15%) |
 | <img src="docs/icones/carregando.png" width="40" alt="75% com raio e barra azul"> | Carregando |
-| <img src="docs/icones/carga-completa.png" width="40" alt="100% com barra azul"> | Carga completa, no cabo |
+| <img src="docs/icones/carga-completa.png" width="40" alt="100% com raio e barra azul"> | Carga completa, no cabo |
 | <img src="docs/icones/desconectado.png" width="40" alt="traço"> | Nenhum controle conectado |
 | <img src="docs/icones/sem-leitura.png" width="40" alt="interrogação"> | Controle encontrado, mas sem leitura da bateria |
 
