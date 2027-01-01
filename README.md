@@ -78,6 +78,10 @@ Clique com o botão direito no ícone para abrir o menu:
 1. Desmarque **Iniciar com o Windows** no menu e clique em **Sair**.
 2. Apague a pasta `%LOCALAPPDATA%\DualSenseBateria`.
 
+## Novidades
+
+Veja o que mudou em cada versão no [CHANGELOG](CHANGELOG.md).
+
 ## Referência
 
 O formato dos pacotes foi conferido no driver [hid-playstation](https://github.com/torvalds/linux/blob/master/drivers/hid/hid-playstation.c) do Linux.
