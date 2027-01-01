@@ -1,4 +1,4 @@
-# DualSense Bateria
+# <img src="docs/icone-app.png" width="40" alt=""> DualSense Bateria
 
 <img src="docs/icones.png" width="304" alt="Ícones do programa com 5%, 15%, 35%, 75%, 100% e carregando, nos temas escuro e claro">
 
@@ -24,7 +24,7 @@ Com mais de um controle conectado, o ícone mostra o de menor carga, e o menu li
 
 Requisito: Windows com .NET Framework 4.x (já incluído no Windows 10 e 11).
 
-1. Baixe `DualSenseBateria.cs` e `compilar.bat` para a mesma pasta.
+1. Baixe `DualSenseBateria.cs`, `compilar.bat` e `icone.ico` para a mesma pasta.
 2. Execute `compilar.bat`.
 
 O script usa o compilador do próprio .NET Framework, instala o programa em `%LOCALAPPDATA%\DualSenseBateria` e o abre em seguida.

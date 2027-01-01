@@ -13,15 +13,23 @@ if not exist "DualSenseBateria.cs" (
   pause
   exit /b 1
 )
+set "ICONE="
+if exist "icone.ico" (
+  set "ICONE=/win32icon:icone.ico"
+) else (
+  echo Aviso: icone.ico nao encontrado. O programa ficara com o icone padrao.
+)
 set "DESTINO=%LOCALAPPDATA%\DualSenseBateria"
 if not exist "%DESTINO%" mkdir "%DESTINO%"
 taskkill /f /im DualSenseBateria.exe >nul 2>&1 && ping -n 2 127.0.0.1 >nul
-"%CSC%" /nologo /codepage:65001 /target:winexe /optimize+ /out:"%DESTINO%\DualSenseBateria.exe" /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll DualSenseBateria.cs
+"%CSC%" /nologo /codepage:65001 /target:winexe /optimize+ %ICONE% /out:"%DESTINO%\DualSenseBateria.exe" /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll DualSenseBateria.cs
 if errorlevel 1 (
   echo Falha ao compilar. Copie as mensagens acima.
   pause
   exit /b 1
 )
+rem Pede ao Windows que atualize os icones guardados em cache.
+ie4uinit.exe -show >nul 2>&1
 start "" "%DESTINO%\DualSenseBateria.exe"
 echo Pronto. O programa esta na bandeja, ao lado do relogio.
 echo Instalado em: %DESTINO%
